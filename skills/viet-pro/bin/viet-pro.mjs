@@ -129,6 +129,7 @@ function runDoctor(argv) {
     'SKILL.md',
     'scripts/lib/lint.mjs',
     'scripts/lib/compare.mjs',
+    'scripts/lib/claims.mjs',
     'scripts/lib/profile.mjs',
     'scripts/lib/seo.mjs',
     'scripts/lib/config.mjs',
@@ -194,6 +195,7 @@ async function runGateCli(argv) {
         'review-ticket': { type: 'string' },
         'force-ticket': { type: 'boolean', default: false },
         'strict-first-hand': { type: 'boolean', default: false },
+        'strict-facts': {type:'boolean',default:false},
         'strict-quotes': { type: 'boolean', default: false },
         'max-edit-ratio': { type: 'string' },
         round: { type: 'string' },
@@ -214,7 +216,7 @@ async function runGateCli(argv) {
     return 2;
   }
   if (values.help) {
-    console.log('Usage: viet-pro gate (<file.md|deck.pptx> | --stdin | -) [--before <before.md|.pptx>] [--keep "Tên riêng"]... [--platform <id>] [--surface <id>] [--keyword <từ-khóa>] [--slug <slug>] [--title <meta-title>] [--description <meta-desc>] [--channels <n>] [--review-ticket <path>] [--force-ticket] [--strict-first-hand] [--strict-quotes] [--max-edit-ratio <0..1>] [--max-ai-score <0..100>] [--no-house-style] [--round <0|1|2>] [--no-decisions] [--no-tts-tags] [--config <path>] [--stamp-dir <path>] [--json]');
+    console.log('Usage: viet-pro gate (<file.md|deck.pptx> | --stdin | -) [--before <before.md|.pptx>] [--keep "Tên riêng"]... [--platform <id>] [--surface <id>] [--keyword <từ-khóa>] [--slug <slug>] [--title <meta-title>] [--description <meta-desc>] [--channels <n>] [--review-ticket <path>] [--force-ticket] [--strict-first-hand] [--strict-quotes] [--strict-facts] [--max-edit-ratio <0..1>] [--max-ai-score <0..100>] [--no-house-style] [--round <0|1|2>] [--no-decisions] [--no-tts-tags] [--config <path>] [--stamp-dir <path>] [--json]');
     return 0;
   }
   if ((values.stdin && positionals.length > 0 && positionals[0] !== '-') || (!values.stdin && positionals.length !== 1)) {
@@ -235,18 +237,21 @@ async function runGateCli(argv) {
     input = { filePath: resolvedFile };
   }
 
-  let beforeText;
+  let beforeText, beforeDigest, beforePath;
   if (values.before) {
-    const beforePath = resolve(values.before);
+    beforePath = resolve(values.before);
     if (!existsSync(beforePath)) {
       console.error(`Không tìm thấy file --before: ${beforePath}`);
       return 2;
     }
+    const rawBefore=readFileSync(beforePath);
+    const {sha256Of}=await import('../scripts/lib/stamp.mjs');
+    beforeDigest=sha256Of(rawBefore);
     if (beforePath.toLowerCase().endsWith('.pptx')) {
       const { pptxToText, readPptx } = await import('../scripts/lib/pptx.mjs');
-      beforeText = pptxToText(readPptx(beforePath)).text;
+      beforeText = pptxToText(readPptx(rawBefore)).text;
     } else {
-      beforeText = readFileSync(beforePath, 'utf8');
+      beforeText = rawBefore.toString('utf8');
     }
   }
 
@@ -271,10 +276,6 @@ async function runGateCli(argv) {
   let channels;
   if (values.channels !== undefined) {
     channels = Number(values.channels);
-    if (!Number.isFinite(channels) || channels < 1) {
-      console.error('--channels cần một số nguyên >= 1');
-      return 2;
-    }
   }
 
   let round;
@@ -288,7 +289,8 @@ async function runGateCli(argv) {
 
   const { runGate, formatGateReport } = await import('../scripts/lib/gate.mjs');
   const res = await runGate(input, {
-    beforeText,
+    beforeText, beforePath, beforeDigest,
+    strictFacts: values['strict-facts'],
     keep: values.keep,
     platform: values.platform,
     surface: values.surface,
@@ -388,6 +390,8 @@ async function runVerifyStampCli(argv) {
       options: {
         'stamp-dir': { type: 'string' },
         cwd: { type: 'string' },
+        platform: {type:'string'}, surface:{type:'string'}, channels:{type:'string'},
+        'for-publish': {type:'boolean',default:false},
         'max-age-ms': { type: 'string' },
         'no-git-root': { type: 'boolean', default: false },
         json: { type: 'boolean', default: false },
@@ -400,7 +404,7 @@ async function runVerifyStampCli(argv) {
     return 2;
   }
   if (values.help) {
-    console.log('Usage: viet-pro verify-stamp <file.md> [--stamp-dir <path>] [--cwd <dir>] [--max-age-ms <ms>] [--json]');
+    console.log('Usage: viet-pro verify-stamp <file.md> [--stamp-dir <path>] [--cwd <dir>] [--max-age-ms <ms>] [--platform <id>] [--surface <id>] [--channels <n>] [--for-publish] [--json]');
     return 0;
   }
   if (positionals.length !== 1) {
@@ -427,13 +431,13 @@ async function runVerifyStampCli(argv) {
   const res = readValidStamp(targetPath, {
     stampDir: values['stamp-dir'] ? resolve(values['stamp-dir']) : undefined,
     cwd: values.cwd ? resolve(values.cwd) : undefined,
-    maxAgeMs,
+    maxAgeMs, platform:values.platform, surface:values.surface, channels:values.channels, forPublish:values['for-publish'],
     noGitRoot: values['no-git-root'],
   });
   if (values.json) {
     console.log(JSON.stringify(res, null, 2));
   } else if (res.valid) {
-    console.log(`PASS — tem hợp lệ (${res.stamp?.status}, sha256=${(res.sha256 || 'none').slice(0, 12)}, path=${res.stampPath})`);
+    console.log(`PASS — tem hợp lệ (${res.publication_ready?'phiếu khớp bản cuối':'chỉ rà nháp'}, ${res.stamp?.status}, sha256=${(res.sha256 || 'none').slice(0, 12)}, path=${res.stampPath})`);
   } else {
     console.error(`FAIL — tem không hợp lệ (${res.reason}, sha256=${(res.sha256 || 'none').slice(0, 12)})`);
   }

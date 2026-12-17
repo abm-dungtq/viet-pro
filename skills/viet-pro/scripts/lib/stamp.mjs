@@ -1,7 +1,8 @@
 // SHA-256 stamp store & gate round tracker for viet-pro.
 // Importing this file has no side effects.
 
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { loadProjectConfig } from './config.mjs';
 import { spawnSync } from 'node:child_process';
 import {
   accessSync,
@@ -149,10 +150,18 @@ function writeJsonAtomic(targetPath, obj) {
   renameSync(tmpPath, targetPath);
 }
 
-/**
- * Write a content-addressed SHA-256 stamp to `<stampRoot>/stamps/<sha256>.json`.
- * Skips when `content_sha256` is missing; never stores API keys.
- */
+// Immutable evidence per run. File pointers keep the latest result and the latest per platform.
+function pointer(root, path, platform = '') {
+  return join(resolve(root), 'latest', sha256Of(JSON.stringify([resolve(path),platform]))+'.json');
+}
+
+export function recordFailure(root, path, platform, stage, opts = {}) {
+  if (!path || !existsSync(join(root,'latest'))) return;
+  const event={failure:stage,created_at:new Date().toISOString()};
+  writeJsonAtomic(pointer(root,path),event);
+  if (platform) writeJsonAtomic(pointer(root,path,platform),event);
+}
+
 export function writeStamp(stampRoot, data, opts = {}) {
   if (!data || typeof data.content_sha256 !== 'string' || !data.content_sha256.trim()) {
     return null;
@@ -163,9 +172,21 @@ export function writeStamp(stampRoot, data, opts = {}) {
 
   ensureLocalIgnore(stampRoot, opts);
   const sha = data.content_sha256.trim();
-  const stampPath = join(resolve(stampRoot), 'stamps', `${sha}.json`);
+  if (!/^[a-f0-9]{64}$/u.test(sha)) throw new Error('invalid stamp digest');
+  const id=randomUUID();
+  const stampPath=join(resolve(stampRoot),'stamps',sha,id+'.json');
   const record = {
-    schema: 'viet-pro/stamp@1',
+    schema: 'viet-pro/stamp@2',
+    rules_version: '6.3.0',
+    channels: data.channels ?? 1,
+    config_sha256: data.config_sha256 ?? sha256Of(JSON.stringify(loadProjectConfig(data.file_path || process.cwd()).config)),
+    config_path: data.config_path ?? null,
+    explicit_config: Boolean(data.explicit_config),
+    source_sha256: data.source_sha256 ?? null,
+    source_path: data.source_path ?? null,
+    options_sha256: data.options_sha256 ?? null,
+    review_ticket_path: data.review_ticket_path ?? null,
+    pending_reviews: data.pending_reviews ?? 0,
     content_sha256: sha,
     status: data.status,
     file_path: data.file_path ?? null,
@@ -183,6 +204,11 @@ export function writeStamp(stampRoot, data, opts = {}) {
   };
 
   writeJsonAtomic(stampPath, record);
+  if (record.file_path) {
+    const entry={sha,id,platform:record.platform};
+    if (record.platform) writeJsonAtomic(pointer(stampRoot,record.file_path,record.platform),entry);
+    writeJsonAtomic(pointer(stampRoot,record.file_path),entry);
+  }
   return stampPath;
 }
 
@@ -204,26 +230,38 @@ export function readValidStamp(filePath, opts = {}) {
   }
 
   const stampRoot = resolveStampRoot(absPath, opts);
-  const stampPath = join(stampRoot, 'stamps', `${actualSha}.json`);
-  if (!existsSync(stampPath)) {
-    return { valid: false, reason: 'stamp_not_found', sha256: actualSha, stampPath };
-  }
-
-  let stamp;
+  const bad=reason=>({valid:false,reason,sha256:actualSha,publication_ready:false});
+  const index=pointer(stampRoot,absPath,opts.platform || '');
+  if (!existsSync(index)) return bad('stamp_not_found');
   try {
-    stamp = JSON.parse(readFileSync(stampPath, 'utf8'));
-  } catch {
-    return { valid: false, reason: 'stamp_corrupt', sha256: actualSha, stampPath };
-  }
-
-  if (!stamp || stamp.content_sha256 !== actualSha) {
-    return { valid: false, reason: 'sha256_mismatch', sha256: actualSha, stampPath, stamp };
-  }
-  if (!VALID_STAMP_STATUSES.has(stamp.status)) {
-    return { valid: false, reason: `invalid_status:${String(stamp.status)}`, sha256: actualSha, stampPath, stamp };
-  }
-
-  return { valid: true, sha256: actualSha, stampPath, stamp };
+    if (opts.forPublish && opts.platform) {
+      const latest=JSON.parse(readFileSync(pointer(stampRoot,absPath),'utf8'));
+      if (latest.failure) return bad('last_gate_failed:'+latest.failure);
+    }
+    const entry=JSON.parse(readFileSync(index,'utf8'));
+    if (entry.failure) return bad('last_gate_failed:'+entry.failure);
+    if (entry.sha!==actualSha) return bad('sha256_mismatch');
+    if (!/^[a-f0-9-]{36}$/u.test(entry.id)) return bad('stamp_corrupt');
+    const stampPath=join(stampRoot,'stamps',actualSha,entry.id+'.json');
+    const stamp=JSON.parse(readFileSync(stampPath,'utf8'));
+    if (stamp.schema!=='viet-pro/stamp@2' || stamp.rules_version!=='6.3.0') return bad('rules_changed');
+    if (stamp.content_sha256!==actualSha || stamp.file_path!==absPath) return bad('target_mismatch');
+    if (!VALID_STAMP_STATUSES.has(stamp.status)) return bad('invalid_status');
+    const age=Date.now()-Date.parse(stamp.created_at);
+    if (!Number.isFinite(age) || age<0) return bad('invalid_created_at');
+    if (opts.maxAgeMs!==undefined && (!Number.isFinite(opts.maxAgeMs) || opts.maxAgeMs<=0 || age>opts.maxAgeMs)) return bad('stamp_expired');
+    if ((opts.platform && opts.platform!==stamp.platform) || (opts.surface && opts.surface!==stamp.surface) ||
+        (opts.channels!==undefined && Number(opts.channels)!==stamp.channels)) return bad('scope_mismatch');
+    const cfg=loadProjectConfig(stamp.explicit_config ? stamp.config_path : absPath);
+    if (cfg.path!==stamp.config_path || sha256Of(JSON.stringify(cfg.config))!==stamp.config_sha256) return bad('config_changed');
+    if (stamp.source_path && (!existsSync(stamp.source_path) || sha256Of(readFileSync(stamp.source_path))!==stamp.source_sha256)) return bad('source_changed');
+    if (stamp.review_ticket_sha256 && (!stamp.review_ticket_path || !existsSync(stamp.review_ticket_path) ||
+        sha256Of(readFileSync(stamp.review_ticket_path))!==stamp.review_ticket_sha256)) return bad('ticket_changed');
+    // An editorial approval must be tied to this exact final document. A style score is insufficient.
+    const ready=Boolean(stamp.review_ticket_sha256 && stamp.review_ticket_path && stamp.status!=='delivered_after_max_rounds');
+    if (opts.forPublish && !ready) return bad('independent_review_required');
+    return {valid:true,sha256:actualSha,stampPath,stamp,publication_ready:ready};
+  } catch { return bad('stamp_or_dependency_unreadable'); }
 }
 
 function runHistoryPath(stampRoot, filePath) {
@@ -329,7 +367,7 @@ export function selfTest() {
       const content = `Mẫu kiểm status ${status}\n`;
       const f = join(repoNoIgnore, `status-${status}.md`);
       writeFileSync(f, content, 'utf8');
-      writeStamp(root1, { content_sha256: sha256Of(content), status });
+      writeStamp(root1, { content_sha256: sha256Of(content), status, file_path: f });
       assert(readValidStamp(f).valid === true, `expected valid=true for status ${status}`);
     }
     let threw = false;

@@ -127,7 +127,11 @@ export function selfTest() {
 
     // Stamp -> PreToolUse allow
     const stampRoot = resolveStampRoot(draft, { cacheDir });
-    writeStamp(stampRoot, { content_sha256: sha256Of(readFileSync(draft)), status: 'passed' });
+    // The fixture simulates an independently reviewed stamp, not just a local check.
+    const reviewPath = join(tmp, 'review-fixture.txt');
+    writeFileSync(reviewPath, 'hook self-test only');
+    writeStamp(stampRoot, { content_sha256: sha256Of(readFileSync(draft)), file_path: draft, status: 'passed',
+      review_ticket_path: reviewPath, review_ticket_sha256: sha256Of(readFileSync(reviewPath)) });
     const preAllow = runCli({
       hookEventName: 'PreToolUse',
       conversationId: 'agy-conv-1',

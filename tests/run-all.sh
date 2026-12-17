@@ -14,6 +14,7 @@ sha256_check() {
 }
 
 step "Self-test của skill"
+node tests/regression-630.mjs
 node "$SCRIPTS/lint-vietnamese-content.mjs" --self-test
 node "$SCRIPTS/compare-preserved-content.mjs" --self-test
 node "$SCRIPTS/test-humanizer-contract.mjs"
@@ -34,7 +35,7 @@ node skills/viet-pro/bin/viet-pro.mjs scan --self-test
 node skills/viet-pro/bin/viet-pro.mjs mcp --self-test
 node skills/viet-pro/bin/viet-pro.mjs doctor --json | node -e '
 const d = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
-if (d.ok !== true || d.version !== "6.2.0" || typeof d.elapsed_ms !== "number" || !(d.elapsed_ms < 50)) {
+if (d.ok !== true || d.version !== "6.3.0" || typeof d.elapsed_ms !== "number" || !(d.elapsed_ms < 50)) {
   console.error("FAIL: viet-pro doctor --json", d);
   process.exit(1);
 }
@@ -98,7 +99,7 @@ echo "OK: SKILL_SHA256SUMS khớp $(echo "$actual" | wc -l | tr -d ' ') file"
 step "Phiên bản đồng bộ giữa SKILL.md và install.sh"
 skill_version="$(sed -n 's/^  version: "\(.*\)"$/\1/p' skills/viet-pro/SKILL.md)"
 installer_ref="$(sed -n 's/^DEFAULT_REF="\(.*\)"$/\1/p' install.sh)"
-if [ "v$skill_version" != "$installer_ref" ]; then echo "FAIL: SKILL.md $skill_version khác DEFAULT_REF $installer_ref" >&2; exit 1; fi
+if [ "v$skill_version" != "${installer_ref#release/}" ]; then echo "FAIL: SKILL.md $skill_version khác DEFAULT_REF $installer_ref" >&2; exit 1; fi
 echo "OK: v$skill_version"
 
 step "Phiên bản plugin đồng bộ với SKILL.md"

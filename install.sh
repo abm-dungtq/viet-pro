@@ -8,7 +8,7 @@ set -euo pipefail
 
 REPO_URL="https://github.com/abm-dungtq/viet-pro.git"
 SKILL_NAME="viet-pro"
-DEFAULT_REF="v6.2.0"
+DEFAULT_REF="release/v6.3.0"
 REF="${VIET_PRO_REF:-$DEFAULT_REF}"
 REF_EXPLICIT=false
 INSTALL_MODE="copy" # copy | symlink
@@ -48,7 +48,7 @@ Tuỳ chọn:
   --link, -l            Tạo symlink thay vì copy (chỉ khi chạy từ repo local)
   --skip-mcp-cleanup    Giữ nguyên cấu hình MCP viet-pro cũ nếu có
   --no-cli-link         Không tạo symlink CLI $HOME/.local/bin/viet-pro
-  --ref <tag>           Phiên bản cần tải khi cài từ GitHub (mặc định: $DEFAULT_REF)
+  --ref <ref>           Phiên bản cần tải khi cài từ GitHub (mặc định: $DEFAULT_REF)
   --help, -h            Hiển thị trợ giúp này
 
 Bản cũ không bị xoá: installer chuyển nó vào $HOME/.viet-pro-backups/<thời-gian>/.
@@ -69,7 +69,7 @@ while [[ $# -gt 0 ]]; do
     --skip-mcp-cleanup) SKIP_MCP_CLEANUP=true; shift ;;
     --no-cli-link) NO_CLI_LINK=true; shift ;;
     --ref)
-      [[ $# -ge 2 ]] || die "--ref cần một tag, ví dụ --ref v6.2.0"
+      [[ $# -ge 2 ]] || die "--ref cần một tag, ví dụ --ref v6.3.0"
       REF="$2"; REF_EXPLICIT=true; shift 2 ;;
     --help|-h) print_help; exit 0 ;;
     *) echo "Lỗi: Tuỳ chọn không hợp lệ '$1'" >&2; print_help; exit 1 ;;
@@ -112,7 +112,7 @@ else
   echo "==> Đang tải Viết Pro $REF từ GitHub..."
   TEMP_DIR="$(mktemp -d)"
   git clone --quiet --depth 1 --branch "$REF" "$REPO_URL" "$TEMP_DIR/viet-pro" \
-    || die "Không tải được phiên bản $REF. Kiểm tra lại tag hoặc kết nối mạng."
+    || die "Không tải được phiên bản $REF. Kiểm tra lại nhánh hoặc tag hoặc kết nối mạng."
   SOURCE_ROOT="$TEMP_DIR/viet-pro"
   REMOTE=true
   INSTALL_MODE="copy" # bản tải về là thư mục tạm, không thể symlink

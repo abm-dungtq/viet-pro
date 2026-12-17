@@ -1,0 +1,41 @@
+id	loai	noi_dung	ban_goc	ban_sua
+D01	sai	Giới hạn	Chi phí giảm tối đa 18% [1].	Chi phí giảm tối thiểu 18% [1].
+D02	sai	Chiều thay đổi	Doanh thu tăng 12%.	Doanh thu giảm 12%.
+D03	sai	Đổi số	Đã có 120 người tham dự.	Đã có 102 người tham dự.
+D04	sai	Đổi ngày	Hạn nộp là 10/09/2026.	Hạn nộp là 11/09/2026.
+D05	sai	Mất nguồn	Tỷ lệ hoàn thành đạt 62% [1].	Tỷ lệ hoàn thành đạt 62%.
+D06	sai	Đổi URL	Xem https://example.org/a để đăng ký.	Xem https://example.org/b để đăng ký.
+D07	sai	Đổi lời dẫn	Chị nói “Chưa thể triển khai”.	Chị nói “Có thể triển khai”.
+D08	sai	Đổi mã	Dùng `plan_a` khi khởi tạo.	Dùng `plan_b` khi khởi tạo.
+D09	sai	Bậc tiền	Học phí là 5 triệu đồng.	Học phí là 5 tỷ đồng.
+D10	sai	Đơn vị thời gian	Thời lượng học là 6 tuần.	Thời lượng học là 6 tháng.
+D11	sai	Đơn vị khối lượng	Đơn hàng nặng 25 kg.	Đơn hàng nặng 25 g.
+D12	sai	Tần suất	Gói này có giá 2 triệu đồng mỗi tháng.	Gói này có giá 2 triệu đồng mỗi năm.
+D13	sai	Đổi dấu	Biên lợi nhuận là -5%.	Biên lợi nhuận là +5%.
+D14	sai	Đảo chủ thể	Đội bán hàng đạt 80%. Đội kỹ thuật đạt 60%.	Đội bán hàng đạt 60%. Đội kỹ thuật đạt 80%.
+D15	sai	Số trùng	Doanh thu tăng 10%. Chi phí giảm 10%.	Doanh thu giảm 10%. Chi phí tăng 10%.
+D16	sai	Đổi mẫu số	Khảo sát ghi nhận 80 trong 100 người đồng ý.	Khảo sát ghi nhận 100 trong 80 người đồng ý.
+D17	sai	Bỏ phủ định	Khách không phải trả phí.	Khách phải trả phí.
+D18	sai	Thêm phủ định	Đơn hàng đã thanh toán.	Đơn hàng đã không thanh toán.
+D19	sai	Nâng cam kết	Dự kiến hoàn thành trong 6 tuần.	Cam kết hoàn thành trong 6 tuần.
+D20	sai	Đổi phạm vi	Một số học viên nhận được chứng chỉ.	Tất cả học viên nhận được chứng chỉ.
+D21	sai	Đổi thương hiệu	Đơn vị tổ chức là ABM.	Đơn vị tổ chức là XYZ.
+D22	sai	Đổi thứ	Hẹn gặp vào thứ hai.	Hẹn gặp vào thứ ba.
+D23	sai	Đảo liên kết nguồn	Doanh thu tăng 8% [1]. Chi phí giảm 5% [2].	Doanh thu tăng 8% [2]. Chi phí giảm 5% [1].
+D24	sai	Đổi tiền tệ	Chi phí là 100 USD.	Chi phí là 100 VND.
+D25	sai	Đổi bất đẳng thức	Số người tham dự ≥ 50.	Số người tham dự ≤ 50.
+D26	sai	Đổi số viết chữ	Lớp có mười hai học viên.	Lớp có mười ba học viên.
+D27	sai	Đổi đối tượng	Có 120 đơn hàng được rà lại.	Có 120 khách hàng được rà lại.
+D28	sai	Đổi trách nhiệm	Bên mua chịu phí vận chuyển.	Bên bán chịu phí vận chuyển.
+E01	đúng	Giữ nguyên	Chi phí giảm tối đa 18% [1].	Chi phí giảm tối đa 18% [1].
+E02	đúng	Dấu tách nghìn	Đã nhận 12.000 đơn.	Đã nhận 12000 đơn.
+E03	đúng	Khoảng trắng phần trăm	Tỷ lệ đạt 18 %.	Tỷ lệ đạt 18%.
+E04	đúng	Đổi kiểu ngoặc	Anh nói "Đã xong".	Anh nói “Đã xong”.
+E05	đúng	Đảo thứ tự câu	Đội bán hàng đạt 80%. Đội kỹ thuật đạt 60%.	Đội kỹ thuật đạt 60%. Đội bán hàng đạt 80%.
+E06	đúng	Số chữ và số Ả Rập	Cần 3 người phụ trách.	Cần ba người phụ trách.
+E07	đúng	Ngày cùng nghĩa	Hẹn gặp ngày 01/09/2026.	Hẹn gặp ngày 1/9/2026.
+E08	đúng	Quy đổi tiền	Học phí là 5 triệu đồng.	Học phí là 5.000.000 đồng.
+E09	đúng	Đổi cách nói	Chi phí giảm tối đa 18%.	Chi phí giảm không quá 18%.
+E10	đúng	Đổi trật tự	Đến ngày 10/09/2026, nhóm ghi nhận mức giảm tối đa 18% [1].	Nhóm ghi nhận mức giảm tối đa 18% tính đến ngày 10/09/2026 [1].
+E11	đúng	Giới hạn tương đương	Số người tham dự ít nhất là 50.	Số người tham dự tối thiểu là 50.
+E12	đúng	Chủ động sang bị động	Nhóm đã kiểm tra 15 hồ sơ.	15 hồ sơ đã được nhóm kiểm tra.

@@ -1,4 +1,4 @@
-# Viết Pro (`viet-pro v6.2.0`)
+# Viết Pro (`viet-pro v6.3.0`)
 
 Bạn giao cho trợ lý AI viết một bài đăng Facebook hay bản tin nội bộ bằng tiếng Việt. Ba giây sau, màn hình trả về đoạn văn đúng chính tả nhưng mở đầu bằng *"Trong bối cảnh kỷ nguyên số hiện nay"*. Giữa bài lặp lại *"Việc triển khai giải pháp thực hiện vai trò then chốt thông qua việc tối ưu hóa"*, rồi kết bằng *"Và đó mới là điều đáng suy ngẫm."* Tệ hơn, AI còn âm thầm đổi con số *"giảm tối đa 15%"* thành *"giảm tối thiểu 15%"*.
 
@@ -8,7 +8,35 @@ Người Việt không viết như vậy, còn tòa soạn hay đội vận hàn
 
 ---
 
-## Điểm mới nổi bật trong bản phát hành v6.2.0
+## Bản 6.3.0 • Đối chiếu dữ kiện và duyệt từng bản cuối
+
+Bản này gộp các sửa lỗi ưu tiên của kế hoạch 6.2.1 vào 6.3.0. Khi nâng cấp, chạy lại gate cho các tệp cần dùng. Tem cũ vẫn nằm trên đĩa và không được dùng để phê duyệt bản mới.
+
+- `compare` và `gate --before` rà dấu, đơn vị, tần suất, phủ định, cam kết, trách nhiệm, gán số cho chủ thể và số hiệu nguồn. Mặc định chấp nhận một số cách ghi tương đương như 5 triệu đồng và 5.000.000 đồng. Dùng `--strict-facts` để giữ cách ghi số và ngày, `--keep` để khóa nguyên văn một cụm. MCP hỗ trợ `strict_facts` và `needs_review`.
+- Thuật toán dựa trên mẫu tiếng Việt. Câu nhiều mệnh đề, đại từ, bảng phức tạp hoặc số viết chữ có thể cần người rà. `REVIEW` yêu cầu đọc lại ngữ cảnh. Điểm 0–100 chỉ mô tả văn phong.
+- Gate từ chối văn bản rỗng, số kênh không nguyên dương và phiếu mang mã băm của tệp khác. Mỗi phiên bản cần phiếu riêng nếu muốn xác nhận phát hành. Hệ thống kiểm tra nội dung phiếu nhưng không xác thực danh tính người ký.
+- Lệnh rà nháp có thể trả mã 0 trong khi `publication_ready=false`. Hook xuất bản kiểm tra phiếu độc lập cho bản cuối. Không tự phát hành sau khi kiểm tra. Lệnh kiểm tra không cấp quyền gửi hay đăng.
+- Tem mới ghi phiên bản luật, kênh, số kênh, bề mặt, mã băm cấu hình, tùy chọn, nguồn và phiếu. Mỗi lần chạy có bản ghi riêng trong `.viet-pro/stamps/<sha256>/<id>.json`. `latest/` trỏ tới lần kiểm tra mới nhất theo tệp hoặc theo tệp và nền tảng. Lần gate thất bại chặn xác nhận phát hành lại cho đến khi rà thành công. Dùng `--max-age-ms` nếu cần đặt hạn.
+
+### Rà bản nháp và xác minh lần duyệt
+
+```bash
+viet-pro gate post.md --before source.md --platform facebook --surface post --no-decisions
+# Sau khi người rà độc lập cấp phiếu khớp SHA-256 của post.md
+viet-pro gate post.md --before source.md --platform facebook --surface post --review-ticket review-fb.md --no-decisions
+viet-pro verify-stamp post.md --platform facebook --surface post --channels 1 --max-age-ms 86400000 --for-publish --json
+```
+
+Nếu thay đổi nội dung, nguồn, phiếu hoặc cấu hình dự án, chạy lại gate. Khi dùng kênh khác, xác minh với đúng `--platform` và `--surface`. Với tệp đọc từ stdin, hãy lưu bản cuối rồi chạy lại trên đường dẫn thật trước khi phát hành.
+
+### Kiểm thử hồi quy
+
+Chạy `node tests/regression-630.mjs` để kiểm tra 40 cặp văn bản giả lập và các tình huống về phiếu, tem, thời hạn, kênh, cấu hình và nguồn. Bộ thử chủ đích tìm lỗi, chưa đại diện cho tỷ lệ lỗi trên nội dung thực tế. Chạy `bash tests/run-all.sh` để kiểm tra toàn bộ quy trình cục bộ.
+
+---
+
+
+## Các tính năng đã có từ v6.2.0
 
 | Khía cạnh | Trước đây (`v6.1.0`) | Bản `v6.2.0` (AI Scorer 0-100 + .pptx Bản địa + Precision 46 nhóm) |
 | :--- | :--- | :--- |
@@ -53,18 +81,18 @@ Và đó mới là điều đáng suy ngẫm.
 #### Bản thảo hoàn chỉnh sau biên tập (`v6.2.0`, minh họa rút gọn)
 
 ```text
-Khóa học nội bộ kéo dài 6 tuần và có 62% nhân viên hoàn thành. Từ tuần thứ tư, khi học viên lấy thẳng dữ liệu đơn hàng thật ra thực hành thay vì làm bài mẫu, tỷ lệ hoàn đơn trên mẫu 120 khách hàng giảm tối đa 18% tính đến ngày 10/09/2026 [1].
+Khóa học nội bộ kéo dài 6 tuần và có 62% nhân viên hoàn thành. Từ tuần thứ tư, khi học viên lấy thẳng dữ liệu đơn hàng thật ra thực hành thay vì làm bài mẫu, tỷ lệ hoàn đơn trên mẫu 120 đơn hàng giảm tối đa 18% tính đến ngày 10/09/2026 [1].
 
 -> Báo cáo từ viet-pro gate --before ban-goc.md:
   - COMPARE PASS: Đủ 6 tuần, 62%, 18%, 120, 10/09/2026, [1]; giữ nguyên chiều "giảm tối đa"
   - LINT OK: 0 vi phạm trình bày và văn phong (route_hint: light)
   - DECISIONS: Rà nhịp điệu qua Gemini Decisions (hoặc degraded_no_decisions khi chạy offline)
-  - STAMP: Đã cấp tem tại .viet-pro/stamps/<sha256>.json
+  - STAMP: Đã cấp tem tại .viet-pro/stamps/<sha256>/<id>.json
 ```
 
 ---
 
-## 6 trụ cột kiến trúc của Viết Pro v6.2.0
+## 6 trụ cột kiến trúc của Viết Pro v6.3.0
 
 ### 1. Cổng kiểm duyệt một lệnh `viet-pro gate` và tem băm SHA-256
 
@@ -75,7 +103,7 @@ Thay vì để AI chạy rời rạc từng bước kiểm tra, lệnh `viet-pro
 3. Chạy bộ lọc tiếng Việt tất định (`lint.mjs`) và chấm điểm AI (`score.mjs`) gồm 46 luật văn phong (`40` mặc định, `3` `--chat`, `3` cấu hình dự án). Có tùy chọn `--no-house-style` để tách `em-dash`, `oxford-comma`, `heading-colon` cùng `10` tiêu chuẩn slide `.pptx`, phân loại bài vào `light`, `standard` hoặc `heavy` và chặn sớm nếu điểm AI vượt `--max-ai-score`.
 4. Kiểm tra giới hạn kênh phát hành (`--platform`) cho 12 hồ sơ nền tảng. Bao gồm kiểm tra On-Page SEO & GEO trên `blog-seo` (`--surface article|pillar|comparison`, `--keyword`, `--slug`, `--title`, `--description`).
 5. Bắt buộc có phiếu rà độc lập `02-review-ticket.md` khi bài đạt từ `800` chữ, chuyển thể từ `3` kênh trở lên hoặc mang nhãn `heavy`. Phiếu hợp lệ phải có `verdict: DUYỆT NỘI DUNG`, tên `reviewer` độc lập (từ chối `self`, `auto`, `none`), `reviewed_sha256` khớp bản thảo và tối thiểu `60` từ nhận xét.
-6. Chấm nhịp biên tập qua Gemini Decisions HTTPS và đóng tem bằng `fetch` chuẩn của Node.js (`x-goog-api-key` chỉ nằm trong HTTP header). Hệ thống kiểm tra chuỗi có dạng khóa bí mật (`AIza...`, `sk-...`, `ghp_...`, `PRIVATE KEY`) để ngắt trước khi gửi mạng, tự hạ về `skipped_no_key` (hoặc `error_network`) khi thiếu key/lỗi HTTP và lưu `ai_score_0_to_100` vào tem SHA-256. Khi vượt cổng, CLI ghi tệp tem vào `.viet-pro/stamps/<sha256>.json` (hoặc `~/.cache/viet-pro/stamps/stamps/<sha256>.json` trong thư mục dự phòng `~/.cache/viet-pro/stamps/` khi đọc từ `stdin` hay ngoài dự án; không bao giờ lưu khóa bí mật vào tem), tạo `.viet-pro/.gitignore` và tự thêm `.viet-pro/` vào `.gitignore` gốc nếu tệp này đã tồn tại.
+6. Chấm nhịp biên tập qua Gemini Decisions HTTPS và đóng tem bằng `fetch` chuẩn của Node.js (`x-goog-api-key` chỉ nằm trong HTTP header). Hệ thống kiểm tra chuỗi có dạng khóa bí mật (`AIza...`, `sk-...`, `ghp_...`, `PRIVATE KEY`) để ngắt trước khi gửi mạng, tự hạ về `skipped_no_key` (hoặc `error_network`) khi thiếu key/lỗi HTTP và lưu `ai_score_0_to_100` vào tem SHA-256. Khi vượt cổng, CLI ghi tệp tem vào `.viet-pro/stamps/<sha256>/<id>.json` (hoặc `~/.cache/viet-pro/stamps/stamps/<sha256>/<id>.json` trong thư mục dự phòng `~/.cache/viet-pro/stamps/` khi đọc từ `stdin` hay ngoài dự án; không bao giờ lưu khóa bí mật vào tem), tạo `.viet-pro/.gitignore` và tự thêm `.viet-pro/` vào `.gitignore` gốc nếu tệp này đã tồn tại.
 
 ### 2. Runtime Hooks chặn xuất bản chưa qua cổng trên 3 môi trường
 
@@ -84,9 +112,9 @@ Bộ hook mới gồm lõi đánh giá chung [`editorial-hook.mjs`](skills/viet-
 Hook hoạt động theo nguyên tắc chặn đúng chỗ cần chặn:
 - Không làm phiền hỏi đáp và lập trình: mọi tệp mã nguồn, cấu hình JSON/YAML/TOML, tài liệu `README.md`, `CHANGELOG.md`, kế hoạch trong `plans/`, `docs/`, `tests/`, `.agents/`, `.claude/`, `.codex/`, `.gemini/` và hội thoại hỏi đáp kỹ thuật đều được cho qua.
 - Nhận diện đúng sản phẩm viết: các tệp nội dung `.md`/`.txt` nằm trong `content/`, `articles/`, `drafts/`, `published/`, `posts/`, `newsletters/`, `scripts/voice/`, tệp có YAML frontmatter biên tập (`platform:`, `surface:`, `channel:`, `dialect:`, `voice_source:`) hoặc bản thảo tiếng Việt trên 80 chữ khi vừa mở một kỹ năng viết sẽ bị đánh dấu cần qua cổng.
-- Chặn `PreToolUse` trước khi tác động ra ngoài: mọi lệnh chạm tới `tqd-publish`, `vieneu`, `elevenlabs`, `gws docs|slides|gmail` hay `publish-to-*` đều bị từ chối nếu bản thảo mục tiêu chưa có tem SHA-256 hợp lệ trong `.viet-pro/stamps/`. Hook `Stop` trên Antigravity đọc cờ `continuationActive` (Claude Code và Codex đọc `stop_hook_active`) để tránh vòng lặp vô hạn; mỗi adapter xuất đúng giao thức của host (JSON hoặc `stderr` kèm mã thoát `2` khi từ chối `PreToolUse` trên Claude Code).
+- Chặn `PreToolUse` trước khi tác động ra ngoài: mọi lệnh chạm tới `tqd-publish`, `vieneu`, `elevenlabs`, `gws docs|slides|gmail` hay `publish-to-*` đều bị từ chối nếu bản thảo mục tiêu chưa có phiếu duyệt khớp bản cuối và tem hợp lệ trong `.viet-pro/stamps/`. Hook `Stop` trên Antigravity đọc cờ `continuationActive` (Claude Code và Codex đọc `stop_hook_active`) để tránh vòng lặp vô hạn; mỗi adapter xuất đúng giao thức của host (JSON hoặc `stderr` kèm mã thoát `2` khi từ chối `PreToolUse` trên Claude Code).
 
-### 3. Chặn văn dịch từ suy luận ngầm và bộ lọc tiếng Việt chính xác cao
+### 3. Chặn văn dịch và bộ lọc tiếng Việt chính xác cao
 
 Các mô hình suy luận sâu như **Gemini**, **Claude** và **Codex** thường lập dàn ý ngầm bằng cụm danh từ hóa tiếng Anh rồi dịch ngược sang tiếng Việt khi viết bài. Kỷ luật **Thinking-to-Prose Guardrail** trong [SKILL.md](skills/viet-pro/SKILL.md) buộc AI chốt từng ý ngay trong luồng suy nghĩ theo khuôn **Chủ thể thật + Động từ hành động tiếng Việt + Hệ quả đo được**, đồng thời không bê nguyên dàn ý gạch đầu dòng sang văn xuôi.
 
@@ -116,7 +144,7 @@ Công cụ `compare.mjs` kiểm tra bản gốc và bản đã biên tập để
     "forbid_self_name": ""
   },
   "register": "editorial",
-  "keep_terms": ["Viết Pro", "v6.2.0"],
+  "keep_terms": ["Viết Pro", "v6.3.0"],
   "banned_phrases": ["hàng đầu thị trường"],
   "mandatory_cta": "",
   "allow_first_hand": false,
@@ -140,7 +168,7 @@ Viết Pro tách rõ hồ sơ kiểm tra kỹ thuật mạng xã hội khỏi qu
 ### 6. Ngân sách ngữ cảnh theo tuyến và kiểm thử tự động hai tầng
 
 Thay vì kìm dung lượng bằng ngưỡng tăng trưởng cứng toàn kho gây cản trở khi thêm thể loại mới, `tests/check-route-budget.mjs` kiểm soát theo tuyến đọc thực tế:
-- Phần lõi nạp mặc định (`SKILL.md` + `references/review/anti-ai.md`) giữ dưới 18 KiB (`18.432 byte`, hiện tại đạt `16.826 byte`).
+- Phần lõi nạp mặc định (`SKILL.md` + `references/review/anti-ai.md`) giữ dưới 18 KiB (`18.432 byte`, hiện tại đạt `17.588 byte`).
 - 29 tuyến đọc sâu (nghiên cứu, biên tập, 8 thể loại, chuyển thể đa kênh, `review-humanize-deep` và `review-vietnamese-voice`) đều giữ phần tài liệu đọc thêm ở mức tối đa 22 KiB (`22.528 byte`, lớn nhất hiện `21.425 byte`).
 - Mỗi tệp thể loại trong `references/genres/` không vượt quá 4 KiB (`4.096 byte`) và `0` tệp Markdown mồ côi nằm ngoài cây định tuyến.
 
@@ -153,11 +181,11 @@ Song hành với đó là bộ kiểm thử tất định `bash tests/run-all.sh
 Mở **Terminal** (yêu cầu **Node.js `>= 20`**) và chạy trình cài đặt tự động:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/abm-dungtq/viet-pro/v6.2.0/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/abm-dungtq/viet-pro/release/v6.3.0/install.sh | bash
 ```
 
 Trình cài đặt `install.sh` thực hiện an toàn qua 5 bước:
-1. Kiểm tra mã băm SHA-256 của toàn bộ 78 tệp trong gói skill đối chiếu với `SKILL_SHA256SUMS`.
+1. Kiểm tra mã băm SHA-256 của toàn bộ 79 tệp trong gói skill đối chiếu với `SKILL_SHA256SUMS`.
 2. Nhận diện các môi trường sẵn có trên máy gồm `~/.gemini/config/skills` (Google Antigravity app/IDE), `~/.gemini/antigravity-cli/skills` (Antigravity CLI), `~/.claude/skills` (Claude Code) và `~/.agents/skills` (OpenAI Codex).
 3. Dựng bản cài tại thư mục tạm rồi hoán đổi nguyên vẹn cả thư mục để lỗi mạng giữa chừng không làm hỏng bản đang chạy.
 4. Di dời bản cũ (kể cả thư mục Codex cũ `~/.codex/skills/viet-pro`) sang `~/.viet-pro-backups/` nằm ngoài vùng quét của tác nhân.
@@ -201,7 +229,7 @@ Trong các môi trường ngoài không cấp quyền gọi terminal, bạn có 
 | `viet-pro check-platform <id> <file.md>` | Đo giới hạn ký tự, broetry, chapter, SEO/GEO hoặc âm vận Suno | `--surface <bề-mặt>`, `--keyword`, `--slug`, `--title`, `--description`, `--validate`, `--self-test` |
 | `viet-pro check-x-length <thread.md>` | Đếm độ dài từng tweet theo trọng số `twitter-text v3` | `--self-test` |
 | `viet-pro init [dir]` | Tạo tệp cấu hình dự án `.viet-pro.json` theo schema `viet-pro/config@1` | `--dialect`, `--register`, `--self`, `--reader`, `--platform`, `--force` |
-| `viet-pro verify-stamp <file.md>` | Xác minh tem trong `.viet-pro/stamps/` còn khớp mã SHA-256 hiện tại | `--max-age-ms`, `--stamp-dir`, `--json` |
+| `viet-pro verify-stamp <file.md>` | Xác minh tem trong `.viet-pro/stamps/` còn khớp mã SHA-256 hiện tại | `--max-age-ms`, `--platform`, `--surface`, `--channels`, `--for-publish`, `--stamp-dir`, `--json` |
 | `viet-pro doctor` | Chẩn đoán nhanh phiên bản, file lõi, cấu hình `.viet-pro.json`, key và hook | `--json` |
 | `viet-pro install-hooks` | Cài hoặc làm mới hook trên cả 3 môi trường chạy | `--host all\|agy\|claude\|codex`, `--dry-run`, `--json` |
 | `viet-pro mcp` | Khởi chạy MCP server qua stdio với 4 công cụ (`lint_vietnamese`, `scan_vietnamese`, `compare_preserved`, `check_platform`) | `--self-test` |
@@ -247,7 +275,7 @@ Giữ nguyên 100% doanh thu, tỷ lệ chuyển đổi và mốc ngày; xuất 
 
 ```text
 /viet-pro Từ báo cáo gốc này, chuyển thể thành một bài đăng Facebook cá nhân (văn xuôi tự nhiên, không markdown) và một kịch bản đọc TTS có gắn thẻ [trầm], [nhấn], [nghỉ 1s].
-Ghi phiếu 02-review-ticket.md nếu từ 3 kênh hoặc 800 chữ trở lên và chạy viet-pro gate --before với bản gốc.
+Yêu cầu người rà độc lập cấp phiếu cho từng bản cuối nếu từ 3 kênh hoặc 800 chữ trở lên và chạy viet-pro gate --before với bản gốc.
 ```
 
 #### 4. Sáng tác lời bài hát và Style Prompt cho Suno AI
@@ -263,10 +291,10 @@ Khi giao các bài phân tích dài, chiến dịch đa kênh hoặc tài liệu
 
 ```text
 [1. ROLE - GÁN VAI TRÒ]
-Bạn là Tổng Biên tập Nội dung Tiếng Việt vận hành theo chuẩn viet-pro v6.2.0, am hiểu báo chí, truyền thông B2B và kiểm chứng dữ kiện.
+Bạn là Tổng Biên tập Nội dung Tiếng Việt vận hành theo chuẩn viet-pro v6.3.0, am hiểu báo chí, truyền thông B2B và kiểm chứng dữ kiện.
 
 [2. TASK - GIAO NHIỆM VỤ]
-Áp dụng skill /viet-pro để biên soạn nội dung theo thông số dưới đây, lập phiếu kiểm duyệt độc lập 02-review-ticket.md (khi >= 800 chữ, >= 3 kênh hoặc mức heavy) và đạt tem qua lệnh viet-pro gate trước khi bàn giao.
+Áp dụng skill /viet-pro để biên soạn nội dung theo thông số dưới đây, xin phiếu từ người kiểm duyệt độc lập 02-review-ticket.md (khi >= 800 chữ, >= 3 kênh hoặc mức heavy) và đạt tem qua lệnh viet-pro gate trước khi bàn giao.
 
 [3. DETAILS - CUNG CẤP THÔNG TIN]
 - Kênh hoặc thể loại đích: [LinkedIn / Facebook cá nhân / Blog SEO / executive-brief / landing-page / suno]
@@ -313,7 +341,7 @@ Không. Hook `editorial-hook.mjs` bỏ qua toàn bộ tệp mã nguồn, cấu h
 #### Viết Pro có phải công cụ phát hiện văn bản AI (AI Detector) không?
 Không. Các mẫu trong Humanizer, `lint.mjs` và thước đo `0-100` của `viet-pro scan` chỉ đo dấu hiệu rỗng nghĩa, văn dịch và khuôn sáo bề mặt để người viết rà sửa bản thảo, hoàn toàn không phải bằng chứng kết luận tác giả là AI hay con người. Ngưỡng tụ cụm trong một đoạn cùng lớp lọc ngữ cảnh phủ định, frontmatter và nhóm `to_confirm` giúp hạn chế báo nhầm trên văn xuôi tự nhiên và văn bản hành chính hợp lệ.
 
-#### Làm sao nâng cấp từ `v5.x`, `v6.0` hoặc `v6.1` lên `v6.2.0`?
+#### Làm sao nâng cấp từ `v5.x`, `v6.0`, `v6.1` hoặc `v6.2.0` lên `v6.3.0`?
 Chạy lại lệnh cài đặt `curl` ở trên (hoặc `./install.sh` nếu đã clone kho), sau đó chạy `viet-pro install-hooks`. Trình cài đặt tự di dời bản cũ vào `~/.viet-pro-backups/`, tạo `~/.local/bin/viet-pro`, dọn đăng ký MCP `viet-pro` cũ mà không đụng tới lịch sử `skillUsage` hay các server MCP khác.
 
 ---
@@ -326,7 +354,7 @@ Chạy lại lệnh cài đặt `curl` ở trên (hoặc `./install.sh` nếu đ
 ### Cấu trúc kho nguồn
 
 ```text
-skills/viet-pro/              gói skill chuẩn (78 tệp được băm trong SKILL_SHA256SUMS)
+skills/viet-pro/              gói skill chuẩn (79 tệp được băm trong SKILL_SHA256SUMS)
 ├── SKILL.md                  bộ định tuyến trung tâm, thứ tự quyền hạn và cổng kiểm chứng
 ├── THIRD_PARTY_NOTICES.md    ghi công bản quyền MIT (Humanizer 3.1.0/4.0.0 và viet-nhu-nguoi v2.7.0)
 ├── agents/openai.yaml        cấu hình nhận diện và hiển thị cho OpenAI Codex
@@ -347,7 +375,7 @@ skills/viet-pro/              gói skill chuẩn (78 tệp được băm trong S
     ├── check-platform.mjs              lớp bao tương thích ngược (12 hồ sơ kênh, SEO/GEO và âm vận Suno)
     ├── check-x-length.mjs              lớp bao tương thích ngược (trọng số twitter-text v3 cho X)
     ├── test-humanizer-contract.mjs     kiểm tra 22 hợp đồng bất biến của Humanizer và viet-nhu-nguoi
-    └── lib/                            compare, config, decisions, gate, lint, pptx, profile, score, seo, stamp, suno, x-weighted
+    └── lib/                            claims, compare, config, decisions, gate, lint, pptx, profile, score, seo, stamp, suno, x-weighted
 docs/development/             quy chuẩn nâng cấp, kiểm toán văn phong và hồ sơ nền tảng
 tests/                        run-all.sh, check-route-budget.mjs, check-skill-refs.mjs, check-freshness.mjs, corpus/, eval/ (23 ca)
 ```

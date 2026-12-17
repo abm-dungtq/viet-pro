@@ -1,5 +1,5 @@
 // Compare protected facts before/after a prose edit.
-// Usage: node compare-preserved-content.mjs <before> <after> [--keep "Tên riêng"]... [--strict-quotes]
+// Usage: node compare-preserved-content.mjs <before> <after> [--keep "Tên riêng"]... [--strict-quotes] [--strict-facts]
 //        node compare-preserved-content.mjs --self-test
 // MISMATCH lines (exit 1): a protected token changed, or a number kept its value but the word
 // before it flipped to an opposite (tăng -> giảm). REVIEW lines (exit 0): the word right before a
@@ -171,10 +171,11 @@ export function runCompareCli(args = process.argv.slice(2)) {
   }
   const files = [];
   const keep = [];
-  let strictQuotes = false;
+  let strictQuotes = false, strictFacts = false;
   let maxEditRatio;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--keep' && args[i + 1]) keep.push(args[++i]);
+    else if (args[i] === '--strict-facts') strictFacts = true;
     else if (args[i] === '--strict-quotes') strictQuotes = true;
     else if (args[i] === '--max-edit-ratio' && args[i + 1]) {
       maxEditRatio = Number(args[++i]);
@@ -185,13 +186,13 @@ export function runCompareCli(args = process.argv.slice(2)) {
     } else files.push(args[i]);
   }
   if (files.length !== 2) {
-    console.error('Usage: viet-pro compare <before.md|.pptx> <after.md|.pptx> [--keep "Tên riêng"]... [--strict-quotes] [--max-edit-ratio <0..1>]');
+    console.error('Usage: viet-pro compare <before.md|.pptx> <after.md|.pptx> [--keep "Tên riêng"]... [--strict-quotes] [--strict-facts] [--max-edit-ratio <0..1>]');
     return 2;
   }
-  const { differences, reviews, edit_ratio } = compare(readComparableText(files[0]), readComparableText(files[1]), keep, { strictQuotes, maxEditRatio });
+  const { differences, reviews, edit_ratio } = compare(readComparableText(files[0]), readComparableText(files[1]), keep, { strictQuotes, strictFacts, maxEditRatio });
   for (const r of reviews) console.log(`REVIEW [${r.kind || 'context'}] ${JSON.stringify(r.token)}: "${r.before.join(' | ')}" -> "${r.after.join(' | ')}"`);
   if (!differences.length) {
-    console.log(`PASS — các dữ kiện được bảo toàn (edit_ratio: ${(edit_ratio * 100).toFixed(1)}%)`);
+    console.log(`${reviews.length ? 'REVIEW — cần đối chiếu' : 'PASS — chưa phát hiện sai lệch'} (edit_ratio: ${(edit_ratio * 100).toFixed(1)}%)`);
     return 0;
   }
   for (const d of differences) {
