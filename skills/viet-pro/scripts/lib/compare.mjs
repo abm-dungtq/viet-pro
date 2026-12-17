@@ -1,5 +1,6 @@
 // Pure fact-preservation comparison. Importing this file has no side effects.
 
+import { compareClaims, semanticText, numericText } from './claims.mjs';
 import { TTS_TAG_RE, stripTtsTags } from './lint.mjs';
 
 const TTS_TAG_EXACT_RE = new RegExp(`^${TTS_TAG_RE.source}$`, 'iu');
@@ -73,7 +74,7 @@ function countWhole(text, item, { caseInsensitive = false } = {}) {
   return [...text.normalize('NFC').matchAll(re)].length;
 }
 
-function collect(text, keep = [], { strictQuotes = false, ttsTags = true } = {}) {
+function collect(text, keep = [], { strictQuotes = false, ttsTags = true, strictFacts = false } = {}) {
   const factText = ttsTags ? stripTtsTags(text) : text;
   const patterns = {
     url: /https?:\/\/[^\s)>\]]+/gu,
@@ -85,11 +86,11 @@ function collect(text, keep = [], { strictQuotes = false, ttsTags = true } = {})
   };
   const found = {};
   for (const [kind, regex] of Object.entries(patterns)) {
-    const src = kind === 'numberOrDate' ? factText : text;
+    const src = kind === 'numberOrDate' ? numericText(strictFacts ? factText : semanticText(factText)) : text;
     found[kind] = [...src.matchAll(regex)].map((m) => {
       if (kind === 'linkTarget') return m[1];
       if (kind === 'url') return m[0].replace(/[.,;:!?]+$/u, '');
-      if (kind === 'numberOrDate') return canonNumberToken(m[0]);
+      if (kind === 'numberOrDate') return strictFacts ? m[0] : canonNumberToken(m[0]);
       if (kind === 'quote' && !strictQuotes) return normalizeQuotes(m[0]);
       return m[0];
     });
@@ -300,6 +301,12 @@ export function computeEditRatio(before, after) {
   const ta = before.normalize('NFC').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
   const tb = after.normalize('NFC').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
   if (!ta.length && !tb.length) return 0;
+  const denom = Math.max(ta.length, tb.length, 1);
+  // Common edges do not affect Levenshtein distance. Keep the original denominator.
+  let i0 = 0;
+  while (i0 < ta.length && i0 < tb.length && ta[i0] === tb[i0]) i0++;
+  while (ta.length > i0 && tb.length > i0 && ta.at(-1) === tb.at(-1)) { ta.pop(); tb.pop(); }
+  if (i0) { ta.splice(0,i0); tb.splice(0,i0); }
   let prev = Array.from({ length: tb.length + 1 }, (_, j) => j);
   for (let i = 1; i <= ta.length; i++) {
     const cur = [i];
@@ -308,7 +315,7 @@ export function computeEditRatio(before, after) {
     }
     prev = cur;
   }
-  return Number((prev[tb.length] / Math.max(ta.length, tb.length, 1)).toFixed(4));
+  return Number((prev[tb.length] / denom).toFixed(4));
 }
 
 export function compare(before, after, keep = [], options = {}) {
@@ -327,7 +334,7 @@ export function compare(before, after, keep = [], options = {}) {
       }
     }
   }
-  const reconciled = reconcileDigitAndWordCounts(beforeClean, afterClean, rawDifferences);
+  const reconciled = options.strictFacts ? rawDifferences : reconcileDigitAndWordCounts(beforeClean, afterClean, rawDifferences);
 
   // inlineCode preservation: ignore moved-to-fenced-code or newly backticked existing identifiers.
   const bCode = multiset(collectInlineCode(beforeClean));
@@ -361,15 +368,18 @@ export function compare(before, after, keep = [], options = {}) {
     numWordAlerts.push({ kind: 'number_word', token: `số chữ (${k})`, before: [`${bCnt} lần`], after: [`${aCnt} lần`] });
   }
 
-  const context = compareContexts(beforeClean, afterClean);
+  const normal = s => options.strictFacts ? s : semanticText(s);
+  const a = normal(beforeClean), b = normal(afterClean);
+  const context = compareContexts(numericText(a), numericText(b));
+  const claims = compareClaims(a,b,NUMBER,canonNumberToken);
   const advisory = [
     ...numWordAlerts,
-    ...collectQuantAndShadeReviews(beforeClean, afterClean),
+    ...collectQuantAndShadeReviews(a, b),
     ...collectWeekdayMonthReviews(beforeClean, afterClean),
     ...collectProperNameReviews(beforeClean, afterClean, keep),
   ];
   const edit_ratio = computeEditRatio(before, after);
-  const allDiffs = [...reconciled, ...codeDiffs, ...context.differences];
+  const allDiffs = [...reconciled, ...codeDiffs, ...context.differences, ...claims.differences];
   if (options.maxEditRatio !== undefined && options.maxEditRatio !== null && edit_ratio > options.maxEditRatio) {
     allDiffs.push({
       kind: 'edit_ratio',
@@ -378,5 +388,5 @@ export function compare(before, after, keep = [], options = {}) {
       after: `${(edit_ratio * 100).toFixed(1)}%`,
     });
   }
-  return { differences: allDiffs, reviews: [...context.reviews, ...advisory], edit_ratio };
+  return { differences: allDiffs, reviews: [...context.reviews, ...advisory, ...claims.reviews], edit_ratio };
 }

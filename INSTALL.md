@@ -5,7 +5,7 @@ Viết Pro (`viet-pro`) chạy trên **Claude Code**, **OpenAI Codex** và **Goo
 ```text
 skills/viet-pro/          nguồn skill chuẩn (SKILL.md, bin/, references/, scripts/)
 SKILL_SHA256SUMS          checksum từng file của skill, installer dùng để kiểm tra
-dist/viet-pro-6.2.0.zip   gói phát hành
+dist/viet-pro-6.3.0.zip   gói phát hành
 SHA256SUMS                checksum các gói zip
 ```
 
@@ -14,15 +14,15 @@ SHA256SUMS                checksum các gói zip
 ## 1. Cài tự động (khuyến nghị)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/abm-dungtq/viet-pro/v6.2.0/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/abm-dungtq/viet-pro/release/v6.3.0/install.sh | bash
 ```
 
-Lệnh trên tải đúng tag `v6.2.0`, kiểm tra checksum của skill, rồi cài cho mọi host phát hiện được trên máy (dựa vào sự tồn tại của `~/.claude`, `~/.agents` hoặc `~/.codex`, `~/.gemini` và `~/.gemini/antigravity-cli`). Khi cài cho host (không phải `--workspace`), installer tự tạo symlink CLI `~/.local/bin/viet-pro` và dọn các đăng ký MCP `viet-pro` cũ trong cấu hình host mà vẫn giữ nguyên `skillUsage` và các server khác.
+Lệnh trên tải nhánh phát hành `release/v6.3.0`, kiểm tra checksum của skill, rồi cài cho mọi host phát hiện được trên máy (dựa vào sự tồn tại của `~/.claude`, `~/.agents` hoặc `~/.codex`, `~/.gemini` và `~/.gemini/antigravity-cli`). Khi cài cho host (không phải `--workspace`), installer tự tạo symlink CLI `~/.local/bin/viet-pro` và dọn các đăng ký MCP `viet-pro` cũ trong cấu hình host mà vẫn giữ nguyên `skillUsage` và các server khác.
 
 Chỉ định host hoặc tuỳ chọn khác bằng cách thêm tham số sau `bash -s --`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/abm-dungtq/viet-pro/v6.2.0/install.sh | bash -s -- --claude --codex
+curl -fsSL https://raw.githubusercontent.com/abm-dungtq/viet-pro/release/v6.3.0/install.sh | bash -s -- --claude --codex
 ```
 
 | Tuỳ chọn | Tác dụng |
@@ -36,7 +36,7 @@ curl -fsSL https://raw.githubusercontent.com/abm-dungtq/viet-pro/v6.2.0/install.
 | `--link`, `-l` | Tạo symlink thay vì copy (chỉ khi chạy `./install.sh` từ repo đã clone) |
 | `--skip-mcp-cleanup` | Giữ nguyên cấu hình MCP `viet-pro` cũ nếu có |
 | `--no-cli-link` | Không tạo symlink CLI `~/.local/bin/viet-pro` |
-| `--ref <tag>` | Cài một tag khác, ví dụ `--ref vX.Y.Z` |
+| `--ref <ref>` | Cài một nhánh hoặc tag khác, ví dụ `--ref vX.Y.Z` |
 
 Nếu đã clone repo, chạy trực tiếp:
 
@@ -105,6 +105,10 @@ Trên Linux, thay `shasum -a 256` bằng `sha256sum`.
 Humanizer 3.1.0 được tích hợp nội bộ trong `viet-pro`; không có lệnh `$humanizer` riêng. Thông báo MIT đầy đủ nằm tại `skills/viet-pro/THIRD_PARTY_NOTICES.md`.
 
 ---
+
+## Nâng cấp từ 6.2.0
+
+Cài lại CLI và chạy lại gate trên bản cuối. Tem v1 được giữ nguyên để đối chiếu. Hook xuất bản cần tem v2 có phiếu độc lập khớp chính xác với tệp đích. Chạy `viet-pro gate post.md --review-ticket review.md --platform facebook --no-decisions`, rồi `viet-pro verify-stamp post.md --for-publish --platform facebook --json`. Không tự tạo phiếu để vượt cổng. Nếu cần quay lui, cài lại bản 6.2.0 từ gói đã xác minh và duyệt thủ công.
 
 ## 5. Dành cho người bảo trì
 

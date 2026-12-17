@@ -97,6 +97,7 @@ const TOOLS = [
         before: { type: 'string', description: 'Bản gốc, tối đa 1 MB.' },
         after: { type: 'string', description: 'Bản đã sửa, tối đa 1 MB.' },
         keep: KEEP_SCHEMA,
+        strict_facts: { type: 'boolean', description: 'Giữ nguyên cách ghi số và ngày.' },
         strict_quotes: { type: 'boolean', description: 'Coi đổi kiểu dấu ngoặc kép (thẳng/cong) là khác biệt.' },
         max_edit_ratio: { type: 'number', minimum: 0, maximum: 1, description: 'Ngưỡng tỷ lệ từ bị sửa tối đa cho phép (0..1) khi chỉ muốn biên tập nhẹ.' },
       },
@@ -172,16 +173,17 @@ const HANDLERS = {
     });
   },
   compare_preserved(args) {
-    rejectUnknown(args, ['before', 'after', 'keep', 'strict_quotes', 'max_edit_ratio']);
+    rejectUnknown(args, ['before', 'after', 'keep', 'strict_quotes', 'strict_facts', 'max_edit_ratio']);
+    if (args.strict_facts !== undefined && typeof args.strict_facts !== 'boolean') throw new InputError('strict_facts phải là boolean');
     if (args.strict_quotes !== undefined && typeof args.strict_quotes !== 'boolean') throw new InputError('"strict_quotes" phải là boolean');
     if (args.max_edit_ratio !== undefined && (typeof args.max_edit_ratio !== 'number' || !(args.max_edit_ratio >= 0 && args.max_edit_ratio <= 1))) {
       throw new InputError('"max_edit_ratio" phải là số trong khoảng 0..1');
     }
     const { differences, reviews, edit_ratio } = compare(text(args, 'before'), text(args, 'after'), keepList(args), {
-      strictQuotes: args.strict_quotes === true,
+      strictQuotes: args.strict_quotes === true, strictFacts: args.strict_facts === true,
       maxEditRatio: args.max_edit_ratio,
     });
-    return { preserved: differences.length === 0, edit_ratio, differences, reviews };
+    return { preserved: differences.length === 0 && reviews.length === 0, needs_review: reviews.length > 0, edit_ratio, differences, reviews };
   },
   check_platform(args) {
     rejectUnknown(args, ['platform', 'text', 'surface', 'keyword', 'slug', 'title', 'description']);

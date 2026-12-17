@@ -24,6 +24,7 @@ import { scanText } from './score.mjs';
 import {
   getRecentDistinctAttempts,
   recordGateAttempt,
+  recordFailure,
   resolveStampRoot,
   sha256Of,
   writeStamp,
@@ -85,20 +86,6 @@ export function findReviewTicket({ filePath, ticketPath, stampRoot } = {}) {
   return null;
 }
 
-function findSiblingDraftSha(filePath) {
-  if (!filePath) return null;
-  const absFile = resolve(String(filePath));
-  for (const candidate of [
-    join(dirname(absFile), '01-draft.md'),
-    join(dirname(dirname(absFile)), '01-draft.md'),
-  ]) {
-    if (isFile(candidate)) {
-      return sha256Of(readFileSync(candidate));
-    }
-  }
-  return null;
-}
-
 function unquote(val) {
   const trimmed = String(val || '').trim();
   if (trimmed.length >= 2 && ((trimmed[0] === '"' && trimmed.at(-1) === '"') || (trimmed[0] === "'" && trimmed.at(-1) === "'") || (trimmed[0] === '`' && trimmed.at(-1) === '`'))) {
@@ -107,7 +94,7 @@ function unquote(val) {
   return trimmed;
 }
 
-export function validateReviewTicket(ticketRaw, { targetSha256, siblingDraftSha256 } = {}) {
+export function validateReviewTicket(ticketRaw, { targetSha256 } = {}) {
   const errors = [];
   if (typeof ticketRaw !== 'string' || !ticketRaw.trim()) {
     return { valid: false, errors: ['Phiếu 02-review-ticket.md rỗng'], fields: {}, bodyWords: 0 };
@@ -159,11 +146,7 @@ export function validateReviewTicket(ticketRaw, { targetSha256, siblingDraftSha2
 
   const reviewedSha = String(fields.reviewed_sha256 || '').trim().toLowerCase();
   const expectedTarget = String(targetSha256 || '').trim().toLowerCase();
-  const expectedSibling = String(siblingDraftSha256 || '').trim().toLowerCase();
-  const shaMatches = Boolean(reviewedSha) && (
-    (expectedTarget && reviewedSha === expectedTarget)
-    || (expectedSibling && reviewedSha === expectedSibling)
-  );
+  const shaMatches = /^[a-f0-9]{64}$/u.test(reviewedSha) && reviewedSha === expectedTarget;
   if (!shaMatches) {
     errors.push(`"reviewed_sha256" (${reviewedSha || 'thiếu'}) không khớp SHA-256 của bản thảo (${expectedTarget || 'none'})`);
   }
@@ -200,9 +183,30 @@ function buildInput(input, opts = {}) {
 }
 
 export async function runGate(input, opts = {}) {
+  const file = (typeof input==='object' ? input?.filePath : null) || opts.filePath;
+  const root=resolveStampRoot(file,opts);
+  let res;
+  try {
+    res=await checkGate(input,opts);
+  } catch (err) {
+    recordFailure(root,file,opts.platform,'exception',opts);
+    throw err;
+  }
+  if (!res.ok) recordFailure(root,file,opts.platform || res.platform,res.stage,opts);
+  res.publication_ready=Boolean(file && res.ok && res.ticket?.required && res.ticket.valid && res.stamp_status!=='delivered_after_max_rounds');
+  return res;
+}
+
+async function checkGate(input,opts) {
   const { text, rawBytes, filePath, pptxSlides, pptxIndex } = buildInput(input, opts);
   const contentSha256 = sha256Of(rawBytes);
 
+  const channelsCount=opts.channels === undefined ? 1 : Number(opts.channels);
+  const errors=[];
+  if (!['number','string','undefined'].includes(typeof opts.channels) || !Number.isSafeInteger(channelsCount) || channelsCount<1) errors.push('--channels cần số nguyên dương');
+  if (!/[\p{L}\p{N}]/u.test(stripFrontmatter(text))) errors.push('Bản thảo rỗng hoặc không có nội dung.');
+  if (errors.length) return {ok:false,exitCode:2,stage:'input',file_path:filePath,content_sha256:contentSha256,
+    stamp_path:null,stamp_status:null,errors};
   let projectCfg;
   try {
     projectCfg = loadProjectConfig(opts.configPath || filePath || opts.cwd || process.cwd());
@@ -241,6 +245,7 @@ export async function runGate(input, opts = {}) {
   if (opts.beforeText !== undefined) {
     compareResult = compare(opts.beforeText, text, keep, {
       strictQuotes: opts.strictQuotes === true,
+      strictFacts: opts.strictFacts === true,
       maxEditRatio: opts.maxEditRatio,
       ttsTags,
     });
@@ -321,7 +326,7 @@ export async function runGate(input, opts = {}) {
 
   const routeHint = computeRouteHint(text, lintFindings);
   const words = countWords(stripFrontmatter(text));
-  const channelsCount = Number.isFinite(Number(opts.channels)) ? Number(opts.channels) : 1;
+
 
   const lintErrors = lintFindings.filter((f) => f.level === 'ERROR');
   if (maxAiScore !== null && maxAiScore !== undefined && Number.isFinite(Number(maxAiScore)) && aiScoreRes.score > Number(maxAiScore)) {
@@ -369,7 +374,7 @@ export async function runGate(input, opts = {}) {
     words,
     channelsCount,
     routeHint,
-    forceTicket: opts.forceTicket === true,
+    forceTicket: opts.forceTicket === true || Boolean(opts.reviewTicket),
   });
   let ticketInfo = { required: ticketRequired, path: null, valid: !ticketRequired, errors: [] };
   let ticketSha256 = null;
@@ -412,10 +417,8 @@ export async function runGate(input, opts = {}) {
 
     const ticketRaw = readFileSync(ticketPath, 'utf8');
     ticketSha256 = sha256Of(ticketRaw);
-    const siblingDraftSha256 = findSiblingDraftSha(filePath);
     const ticketValidation = validateReviewTicket(ticketRaw, {
       targetSha256: contentSha256,
-      siblingDraftSha256,
     });
     ticketInfo = { required: true, path: ticketPath, sha256: ticketSha256, ...ticketValidation };
 
@@ -515,6 +518,17 @@ export async function runGate(input, opts = {}) {
   const stampPath = writeStamp(stampRoot, {
     content_sha256: contentSha256,
     status: stampStatus,
+    channels: channelsCount,
+    config_sha256: sha256Of(JSON.stringify(cfg)),
+    config_path: projectCfg.path,
+    explicit_config: Boolean(opts.configPath && projectCfg.path),
+    source_sha256: opts.beforeDigest || (opts.beforeText!==undefined ? sha256Of(opts.beforeText) : null),
+    source_path: opts.beforePath || null,
+    options_sha256: sha256Of(JSON.stringify({keep,ttsTags,houseStyle,maxAiScore,bannedPhrases,mandatoryCta,allowFirstHand,
+      strictFirstHand,strictQuotes:opts.strictQuotes,strictFacts:opts.strictFacts,maxEditRatio:opts.maxEditRatio,
+      keyword:opts.keyword,slug:opts.slug,seoTitle:opts.seoTitle,seoDescription:opts.seoDescription,noDecisions:opts.noDecisions})),
+    review_ticket_path: ticketInfo.path,
+    pending_reviews: compareResult?.reviews?.length || 0,
     file_path: filePath || null,
     words,
     platform: platformId || null,
@@ -595,6 +609,7 @@ export function formatGateReport(res) {
   }
   if (res.note) details.push(res.note);
   lines.push(`${statusTag}  ${label} — ${details.join(' · ')}`);
+  lines.push(res.publication_ready ? 'REVIEWED — phiếu khớp bản cuối, vẫn cần quyền đăng.' : 'DRAFT — chỉ rà bản thảo, chưa duyệt phát hành.');
   if (res.stamp_path) lines.push(`STAMP ${res.stamp_path}`);
   return lines.join('\n');
 }

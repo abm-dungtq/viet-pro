@@ -3,7 +3,7 @@ name: viet-pro
 description: "Viết, biên tập, humanize, audit dấu hiệu AI, kiểm chứng và chuyển thể nội dung tiếng Việt chuyên nghiệp cho bài dài, blog, SEO, mạng xã hội, newsletter, kịch bản video và lời bài hát/prompt nhạc Suno. Kích hoạt khi người dùng yêu cầu viết mới, biên tập, rà văn phong tiếng Việt, chống AI slop, kiểm chứng nguồn/claim hoặc định dạng xuất bản theo kênh; không dùng cho dịch ngắn hay chỉnh một câu đơn giản."
 metadata:
   author: ABM-DungTQ
-  version: "6.2.0"
+  version: "6.3.0"
   category: content
   keywords: [vietnamese, writing, editing, humanize, fact-check, publishing, content-engine, suno]
 ---
@@ -103,6 +103,9 @@ viet-pro gate --stdin [--platform <kênh>] [--surface <bề-mặt>]
 - Với bài dài `>= 800` chữ, đa kênh `>= 3` kênh hoặc độ sâu `heavy`, bắt buộc ghi 02-review-ticket.md trước khi bàn giao.
 - Nếu môi trường ngoài không có shell, dùng `viet-pro mcp` làm cầu nối dự phòng.
 - `viet-pro gate` chạy đồng thời kiểm tra tất định (`route_hint`, cụm văn dịch `translationese-cluster`, cụm sáo ngữ `ai-buzzword-cluster`, câu đồng cấu `isomorphic-sentence`, rào đón `hedging-pileup`, lỗi mã `unicode-nfd`, trộn dấu thanh `inconsistent-tone-mark`) và chấm nhịp/biên tập qua Gemini Decisions khi có khóa. WARN không tự động làm bài thất bại nhưng cụm văn dịch/sáo ngữ phải được viết lại trừ văn bản hành chính/pháp lý; ERROR bắt buộc xử lý. Yêu cầu phong cách rõ ràng của người dùng có thể override house style, nhưng không override lỗi sự thật hoặc an toàn.
+
+Đối chiếu số với chủ thể, đơn vị, dấu, phủ định, nguồn và nghĩa vụ. Dùng `--strict-facts` khi phải giữ cách ghi số và ngày, `--keep` cho chuỗi bắt buộc. Đọc từng REVIEW, luôn rà lại nghĩa theo ngữ cảnh. Không suy ra tác giả hay tính chính xác từ điểm văn phong.
+Tem cục bộ chỉ xác nhận lần rà. Trước khi phát hành cần phiếu độc lập khớp SHA-256 của từng tệp cuối, chạy gate với `--force-ticket` và xác minh bằng `verify-stamp --for-publish` kèm kênh. Không tự ký hoặc dùng lại phiếu của tệp gốc. Vẫn phải có quyền đăng. Khi thiếu công cụ hoặc phiếu, chỉ giao bản nháp và nêu phần chưa kiểm tra.
 
 Sửa tối đa hai vòng có mục tiêu. Sau mỗi vòng Humanizer, đối chiếu tên, số, ngày, URL, trích dẫn, citation, thứ hạng, quan điểm và các chi tiết xảy ra đồng thời. Nếu chất lượng không cải thiện hoặc hai yêu cầu xung đột, dừng và nêu trade-off thay vì viết lại vô hạn.
 

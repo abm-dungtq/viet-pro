@@ -433,14 +433,14 @@ export function evaluateHookEvent(normalizedEvent = {}, opts = {}) {
     }
 
     for (const target of candidateFiles) {
-      const stampRes = readValidStamp(target, opts);
+      const stampRes = readValidStamp(target, { ...opts, forPublish: true });
       if (!stampRes.valid) {
         return {
           action: 'deny',
           target,
           reason:
             `VIET-PRO GATE BLOCK: '${target}' chưa có tem SHA-256 hợp lệ ` +
-            `(hoặc đã sửa sau khi đóng tem). Chạy: viet-pro gate ${target}`,
+            `(lý do: ${stampRes.reason}). Cần phiếu độc lập cho bản cuối. Chạy: viet-pro gate ${target} --force-ticket`,
         };
       }
     }
@@ -618,7 +618,11 @@ export function selfTest() {
 
     // 3. Stamp article -> PreToolUse and Stop both allow
     const stampRoot = resolveStampRoot(article);
-    writeStamp(stampRoot, { content_sha256: sha256Of(readFileSync(article)), status: 'passed' });
+    // The fixture simulates an independently reviewed stamp, not just a local check.
+    const reviewPath = join(tmp, 'review-fixture.txt');
+    writeFileSync(reviewPath, 'hook self-test only');
+    writeStamp(stampRoot, { content_sha256: sha256Of(readFileSync(article)), file_path: article, status: 'passed',
+      review_ticket_path: reviewPath, review_ticket_sha256: sha256Of(readFileSync(reviewPath)) });
     assert(
       evaluateHookEvent({
         host: 'claude',
